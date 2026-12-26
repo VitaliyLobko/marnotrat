@@ -270,7 +270,7 @@ async function runSync({ gesture = false, loud = false } = {}) {
   sync.busy = true;
   try {
     if (loud) await Sync.ensureToken();
-    else if (!Sync.tokenValid() && !(gesture && await Sync.refreshByGesture())) return;
+    else if (!(await Sync.keepToken()) && !(gesture && await Sync.refreshByGesture())) return;
     // Свого на цьому телефоні ще нічого — беремо Диск як є, без злиття стартових монет
     const fresh = !Sync.lastSync() && !state.ops.length;
     const merged = await Sync.syncNow(snapshot(), { fresh, envelope: { version: self.APP_VERSION } });

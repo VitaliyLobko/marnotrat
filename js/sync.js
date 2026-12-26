@@ -4,6 +4,7 @@
 // Ключ Диска діє годину й у фоні не продовжується — оновлюємо його з натискання, яке людина й так робить.
 import * as Bot from './bot.js';
 import { sharedToken, shareToken, dropSharedToken, noteEmail, whoIs } from './google-token.js';
+import { keep } from './google-renew.js';
 import { locate, readJson, writeJson, syncBotFile } from './drive-files.js';
 
 const CLIENT_ID = '252063766250-9hhqp9hdefccgp508bv983usv5h17lsf.apps.googleusercontent.com';
@@ -151,7 +152,7 @@ function requestToken(prompt) {
 /** Підключити Диск (з натискання). Далі — syncNow. */
 export async function connect() {
   // Увійшли в іншому застосунку автора менш ніж годину тому — вікно Google не потрібне
-  if (!tokenValid()) await requestToken(conf.consented ? '' : 'consent');
+  if (!(await keepToken(true))) await requestToken(conf.consented ? '' : 'consent');
   conf.enabled = true;
   conf.consented = true;
   store();
@@ -162,6 +163,9 @@ export function disconnect() {
   conf = {};
   store();
 }
+
+/** Ключ живий або свіжий від бота — без вікна Google. now — з кнопки. */
+export const keepToken = async (now = false) => tokenValid() || (await keep(conf, now) && tokenValid());
 
 /** Ключ мертвий — оновити з натискання (не частіше RETRY_MS). true — ключ живий. */
 export async function refreshByGesture() {
@@ -176,7 +180,7 @@ export async function refreshByGesture() {
 
 /** Ключ з натискання без обмеження частоти — для кнопки «Зберегти зараз». */
 export async function ensureToken() {
-  if (!tokenValid()) await requestToken('');
+  if (!(await keepToken(true))) await requestToken('');
 }
 
 // ---------- Диск ----------
@@ -242,7 +246,7 @@ export async function syncNow(local, { fresh = false, envelope = {} } = {}) {
 
 /** Копія з Диска для «Відновити з Диска»: вміст marnotrat-sync.json або null — файлу ще нема. */
 export async function fetchBackup() {
-  if (!tokenValid()) await requestToken('');
+  if (!(await keepToken(true))) await requestToken('');
   const id = await locate(api, FILE_NAME, conf.fileId);
   return id ? readJson(api, id) : null;
 }
